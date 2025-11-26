@@ -1,0 +1,56 @@
+// Firebase client SDK initialization
+// Fill the NEXT_PUBLIC_FIREBASE_* environment variables in a `.env.local` file.
+
+import { initializeApp, getApps, type FirebaseApp } from "firebase/app";
+import {
+  getAuth,
+  type Auth,
+  browserLocalPersistence,
+  setPersistence,
+} from "firebase/auth";
+import {
+  getFirestore,
+  type Firestore,
+} from "firebase/firestore";
+
+let app: FirebaseApp | undefined;
+let auth: Auth | undefined;
+let db: Firestore | undefined;
+
+export const SUPERADMIN_EMAIL = "raresbirsan@icloud.com";
+
+export function getFirebaseApp(): FirebaseApp {
+  if (!app) {
+    const firebaseConfig = {
+      apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY!,
+      authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN!,
+      projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID!,
+      storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET!,
+      messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID!,
+      appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID!,
+    };
+
+    app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
+  }
+  return app!;
+}
+
+export function getFirebaseAuth(): Auth {
+  if (!auth) {
+    auth = getAuth(getFirebaseApp());
+    // Persist login between page reloads
+    setPersistence(auth, browserLocalPersistence).catch(() => {
+      // Ignore persistence errors; auth will still work with default settings
+    });
+  }
+  return auth!;
+}
+
+export function getFirestoreDb(): Firestore {
+  if (!db) {
+    db = getFirestore(getFirebaseApp());
+  }
+  return db!;
+}
+
+
