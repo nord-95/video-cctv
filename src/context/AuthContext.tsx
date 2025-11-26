@@ -54,47 +54,79 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const auth = getFirebaseAuth();
-    const db = getFirestoreDb();
+    let mounted = true;
 
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: User | null) => {
-      if (!firebaseUser) {
-        setUser(null);
+    try {
+      const auth = getFirebaseAuth();
+      const db = getFirestoreDb();
+
+      const unsubscribe = onAuthStateChanged(
+        auth,
+        async (firebaseUser: User | null) => {
+          if (!mounted) return;
+
+          if (!firebaseUser) {
+            setUser(null);
+            setLoading(false);
+            return;
+          }
+
+          try {
+            const userRef = doc(db, "users", firebaseUser.uid);
+            const snap = await getDoc(userRef);
+
+            let role: Role = "user";
+
+            // Superadmin by hard-coded email
+            if (firebaseUser.email === SUPERADMIN_EMAIL) {
+              role = "superadmin";
+            }
+
+            if (!snap.exists()) {
+              await setDoc(userRef, {
+                uid: firebaseUser.uid,
+                email: firebaseUser.email,
+                role,
+                createdAt: serverTimestamp(),
+              });
+            } else {
+              const data = snap.data() as { role?: Role };
+              role = data.role ?? role;
+            }
+
+            if (mounted) {
+              setUser({
+                uid: firebaseUser.uid,
+                email: firebaseUser.email,
+                role,
+              });
+              setLoading(false);
+            }
+          } catch (error) {
+            console.error("Error loading user data:", error);
+            if (mounted) {
+              setLoading(false);
+            }
+          }
+        },
+        (error) => {
+          console.error("Auth state change error:", error);
+          if (mounted) {
+            setLoading(false);
+          }
+        }
+      );
+
+      return () => {
+        mounted = false;
+        unsubscribe();
+      };
+    } catch (error) {
+      console.error("Firebase initialization error:", error);
+      if (mounted) {
         setLoading(false);
-        return;
       }
-
-      const userRef = doc(db, "users", firebaseUser.uid);
-      const snap = await getDoc(userRef);
-
-      let role: Role = "user";
-
-      // Superadmin by hard-coded email
-      if (firebaseUser.email === SUPERADMIN_EMAIL) {
-        role = "superadmin";
-      }
-
-      if (!snap.exists()) {
-        await setDoc(userRef, {
-          uid: firebaseUser.uid,
-          email: firebaseUser.email,
-          role,
-          createdAt: serverTimestamp(),
-        });
-      } else {
-        const data = snap.data() as { role?: Role };
-        role = data.role ?? role;
-      }
-
-      setUser({
-        uid: firebaseUser.uid,
-        email: firebaseUser.email,
-        role,
-      });
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
+    }
   }, []);
 
   const value: AuthContextValue = {

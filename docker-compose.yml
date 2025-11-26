@@ -1,13 +1,15 @@
 version: '3.8'
 
 services:
+  # MediaMTX - RTSP to HLS transcoder
+  # This service converts RTSP streams to HLS for browser playback
   mediamtx:
     image: bluenviron/mediamtx:latest
     container_name: video-cctv-mediamtx
     ports:
-      - "8080:8080"  # HTTP API and HLS
-      - "8554:8554"  # RTSP
-      - "1935:1935"  # RTMP
+      - "8080:8080"  # HTTP API and HLS (for browser playback)
+      - "8554:8554"  # RTSP (for receiving RTSP streams)
+      - "1935:1935"  # RTMP (optional, for RTMP streams)
     volumes:
       - ./mediamtx.yml:/mediamtx.yml:ro
     command: mediamtx /mediamtx.yml
@@ -17,4 +19,9 @@ services:
       - MTX_RTSPADDRESS=:8554
       - MTX_RTMPADDRESS=:1935
       - MTX_HLSADDRESS=:8080
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
 

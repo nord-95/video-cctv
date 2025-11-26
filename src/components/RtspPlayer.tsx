@@ -66,6 +66,11 @@ export function RtspPlayer({ name, rtspUrl }: RtspPlayerProps) {
             setPlayableUrl(data.hlsUrl);
             // Clear error if we got a valid URL
             setError(null);
+          } else if (data.setupRequired) {
+            const instructions = data.setupInstructions 
+              ? data.setupInstructions.join('\n')
+              : "Transcoding service not configured. See NO_TRANSCODER_OPTIONS.md for setup options.";
+            throw new Error(instructions);
           } else {
             throw new Error("No HLS URL returned from conversion service");
           }

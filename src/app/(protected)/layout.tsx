@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, usePathname } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 
 export default function ProtectedLayout({
@@ -19,10 +19,44 @@ export default function ProtectedLayout({
     }
   }, [user, loading, router]);
 
+  // Add timeout for loading state
+  const [loadingTimeout, setLoadingTimeout] = useState(false);
+  
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      if (loading) {
+        setLoadingTimeout(true);
+      }
+    }, 5000); // 5 second timeout
+    
+    return () => clearTimeout(timer);
+  }, [loading]);
+
   if (loading || (!user && typeof window !== "undefined")) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-zinc-950 text-zinc-200">
-        <p className="text-sm text-zinc-400">Loading session…</p>
+        <div className="text-center">
+          <p className="text-sm text-zinc-400">Loading session…</p>
+          {loadingTimeout && (
+            <div className="mt-4 max-w-md rounded-lg border border-red-800 bg-red-950/20 p-4 text-left">
+              <p className="text-xs font-semibold text-red-400">Loading timeout</p>
+              <p className="mt-2 text-xs text-zinc-400">
+                This might indicate missing Firebase configuration. Check:
+              </p>
+              <ul className="mt-2 list-inside list-disc text-xs text-zinc-500">
+                <li>Firebase environment variables are set in Vercel</li>
+                <li>Browser console for error messages</li>
+                <li>Vercel deployment logs</li>
+              </ul>
+              <button
+                onClick={() => router.push("/login")}
+                className="mt-3 rounded bg-blue-600 px-3 py-1.5 text-xs text-white hover:bg-blue-500"
+              >
+                Go to Login
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     );
   }
