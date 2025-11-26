@@ -1,0 +1,34 @@
+# MediaMTX Configuration Example
+# Copy this to mediamtx.yml and customize for your streams
+
+# Global settings
+logLevel: info
+logDestinations: [stdout]
+logFile: mediamtx.log
+
+# RTSP settings
+rtspAddress: :8554
+protocols: [tcp, udp]
+
+# HLS settings (for browser playback)
+hlsAddress: :8080
+hlsAlwaysRemux: yes
+hlsSegmentCount: 3
+hlsSegmentDuration: 2s
+hlsAllowOrigin: "*"  # Allow CORS from any origin (restrict in production)
+
+# Paths configuration
+paths:
+  # Example: Stream from your RTSP camera
+  # The stream name will be used in the HLS URL: http://localhost:8080/hls/cam4/index.m3u8
+  cam4:
+    source: rtsp://homekit:homekit60@secureview.go.ro:554/cam/realmonitor?channel=4&subtype=0
+    sourceOnDemand: yes
+    sourceOnDemandStartTimeout: 10s
+    sourceOnDemandCloseAfter: 10s
+    
+  # Add more cameras here
+  # cam5:
+  #   source: rtsp://user:pass@host:port/path
+  #   sourceOnDemand: yes
+

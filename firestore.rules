@@ -1,0 +1,91 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Superadmin based on email (matches SUPERADMIN_EMAIL in code)
+    function isSuperAdmin() {
+      return isSignedIn() 
+             && request.auth.token.email == 'raresbirsan@icloud.com';
+    }
+
+    // Check if user is assigned to a stream
+    function isAssignedToStream(streamData) {
+      return isSignedIn() 
+             && streamData.assignedUserIds != null
+             && request.auth.uid in streamData.assignedUserIds;
+    }
+
+    // Streams collection
+    match /streams/{streamId} {
+      // Read: superadmin can read all, users can read assigned streams
+      // For queries: users can query streams where their uid is in assignedUserIds
+      allow read: if isSignedIn() && (
+        isSuperAdmin() || 
+        (resource != null && isAssignedToStream(resource.data))
+      );
+      
+      // List queries: allow if user is signed in (query filters handle the rest)
+      allow list: if isSignedIn();
+      
+      // Write operations: only superadmin
+      allow create: if isSuperAdmin() 
+                    && request.resource.data.keys().hasAll(['name', 'rtspUrl', 'assignedUserIds'])
+                    && request.resource.data.assignedUserIds is list;
+      
+      allow update: if isSuperAdmin()
+                    && request.resource.data.assignedUserIds is list;
+      
+      allow delete: if isSuperAdmin();
+    }
+
+    // Users collection
+    match /users/{userId} {
+      // Read: superadmin can read all, users can read their own
+      allow read: if isSignedIn() && (
+        isSuperAdmin() || 
+        request.auth.uid == userId
+      );
+      
+      // Create: users can create their own document on first login
+      allow create: if isSignedIn() 
+                    && request.auth.uid == userId
+                    && request.resource.data.uid == userId
+                    && request.resource.data.keys().hasAll(['uid', 'email', 'role', 'createdAt']);
+      
+      // Update: users can update their own, superadmin can update any (including role changes)
+      allow update: if isSignedIn() && (
+        (request.auth.uid == userId && request.resource.data.uid == userId) ||
+        (isSuperAdmin() && resource.data.uid == request.resource.data.uid)
+      );
+      
+      // Delete: only superadmin can delete users
+      allow delete: if isSuperAdmin();
+    }
+
+    // Activity logs collection (immutable audit trail)
+    match /activityLogs/{logId} {
+      // Create: users can create their own activity logs
+      allow create: if isSignedIn()
+                    && request.resource.data.userId == request.auth.uid
+                    && request.resource.data.keys().hasAll(['userId', 'email', 'action', 'createdAt']);
+      
+      // Read: only superadmin can read logs
+      allow read: if isSuperAdmin();
+      
+      // No updates or deletes - logs are immutable for audit purposes
+      allow update, delete: if false;
+    }
+
+    // Deny all other collections by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
