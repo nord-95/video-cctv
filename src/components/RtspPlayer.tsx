@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Video from "next-video";
 
 interface RtspPlayerProps {
   name: string;
@@ -27,13 +28,13 @@ export function RtspPlayer({ name, rtspUrl }: RtspPlayerProps) {
         </span>
       </div>
       <div className="aspect-video w-full overflow-hidden rounded-lg bg-black">
-        {/* Placeholder video element; expects a browser-playable URL */}
-        <video
+        <Video
+          src={rtspUrl}
           className="h-full w-full"
           controls
           autoPlay
           muted
-          src={rtspUrl}
+          playsInline
         />
       </div>
       <p className="mt-2 truncate text-xs text-zinc-500 dark:text-zinc-400">

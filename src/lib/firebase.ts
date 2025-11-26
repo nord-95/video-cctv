@@ -51,9 +51,8 @@ export function getFirebaseAuth(): Auth {
 export function getGoogleAuthProvider(): GoogleAuthProvider {
   if (!googleProvider) {
     googleProvider = new GoogleAuthProvider();
-    googleProvider.setCustomParameters({
-      prompt: "select_account",
-    });
+    // Remove prompt to allow automatic relogin
+    // Only show account selector if user explicitly wants to switch
   }
   return googleProvider;
 }

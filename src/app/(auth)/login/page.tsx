@@ -1,17 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 
 export default function LoginPage() {
-  const { signIn, signUp, signInWithGoogle } = useAuth();
+  const { signIn, signUp, signInWithGoogle, user, loading: authLoading } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Redirect if already logged in
+  useEffect(() => {
+    if (!authLoading && user) {
+      router.replace("/dashboard");
+    }
+  }, [user, authLoading, router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -23,11 +30,30 @@ export default function LoginPage() {
       } else {
         await signUp(email, password);
       }
+      // Wait a bit for auth state to update before redirecting
+      await new Promise((resolve) => setTimeout(resolve, 100));
       router.push("/dashboard");
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Authentication failed. Try again.",
-      );
+    } catch (err: any) {
+      // Handle Firebase auth errors
+      let errorMessage = "Authentication failed. Try again.";
+      if (err?.code === "auth/user-not-found") {
+        errorMessage = "No account found with this email.";
+      } else if (err?.code === "auth/wrong-password") {
+        errorMessage = "Incorrect password.";
+      } else if (err?.code === "auth/email-already-in-use") {
+        errorMessage = "This email is already registered. Please sign in instead.";
+      } else if (err?.code === "auth/invalid-email") {
+        errorMessage = "Invalid email address.";
+      } else if (err?.code === "auth/weak-password") {
+        errorMessage = "Password should be at least 6 characters.";
+      } else if (err?.code === "auth/popup-closed-by-user") {
+        errorMessage = "Sign-in popup was closed. Please try again.";
+      } else if (err?.code === "auth/popup-blocked") {
+        errorMessage = "Popup was blocked. Please allow popups and try again.";
+      } else if (err?.message) {
+        errorMessage = err.message;
+      }
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -38,14 +64,36 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await signInWithGoogle();
+      // Wait a bit for auth state to update before redirecting
+      await new Promise((resolve) => setTimeout(resolve, 100));
       router.push("/dashboard");
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Google sign-in failed. Try again.",
-      );
+    } catch (err: any) {
+      // Handle Firebase auth errors
+      let errorMessage = "Google sign-in failed. Try again.";
+      if (err?.code === "auth/popup-closed-by-user") {
+        errorMessage = "Sign-in popup was closed. Please try again.";
+      } else if (err?.code === "auth/popup-blocked") {
+        errorMessage = "Popup was blocked. Please allow popups and try again.";
+      } else if (err?.code === "auth/account-exists-with-different-credential") {
+        errorMessage = "An account already exists with this email. Please sign in with your original method.";
+      } else if (err?.message) {
+        errorMessage = err.message;
+      }
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
+  }
+
+  // Show loading state while checking auth
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-gradient-to-b from-zinc-900 via-black to-zinc-950 px-4">
+        <div className="w-full max-w-md rounded-2xl bg-zinc-950/70 p-8 shadow-xl ring-1 ring-zinc-800">
+          <p className="text-center text-sm text-zinc-400">Loading...</p>
+        </div>
+      </div>
+    );
   }
 
   return (
