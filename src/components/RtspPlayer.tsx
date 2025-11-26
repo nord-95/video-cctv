@@ -39,39 +39,53 @@ export function RtspPlayer({ name, rtspUrl }: RtspPlayerProps) {
       rtspUrl.endsWith(".mpd")
     ) {
       setPlayableUrl(rtspUrl);
+      setLoading(false);
       return;
     }
 
-    // If RTSP URL, convert it
+    // If RTSP URL, convert it via API
     if (rtspUrl.startsWith("rtsp://")) {
       setLoading(true);
       setError(null);
       
-      // Try to get converted URL from API
+      // Get converted URL from API
       fetch(`/api/stream?rtsp=${encodeURIComponent(rtspUrl)}`)
-        .then((res) => res.json())
+        .then(async (res) => {
+          if (!res.ok) {
+            const errorData = await res.json().catch(() => ({ error: "Failed to convert stream" }));
+            throw new Error(errorData.error || `HTTP ${res.status}`);
+          }
+          return res.json();
+        })
         .then((data) => {
+          if (data.error) {
+            throw new Error(data.error);
+          }
+          
           if (data.hlsUrl) {
             setPlayableUrl(data.hlsUrl);
+            // Clear error if we got a valid URL
+            setError(null);
           } else {
-            // Fallback: try direct conversion with default media server
-            const fallbackUrl = getDirectHlsUrl(rtspUrl);
-            setPlayableUrl(fallbackUrl);
-            setError("Using default media server. Configure MEDIA_SERVER_URL for custom setup.");
+            throw new Error("No HLS URL returned from conversion service");
           }
           setLoading(false);
         })
         .catch((err) => {
           console.error("Error converting RTSP stream:", err);
-          // Fallback: try direct conversion
-          const fallbackUrl = getDirectHlsUrl(rtspUrl);
-          setPlayableUrl(fallbackUrl);
-          setError("Stream conversion may not be available. Ensure media server is running at http://localhost:8080");
+          // Don't set a fallback URL - show error instead
+          setError(
+            `Stream conversion failed: ${err.message}. ` +
+            `Ensure MediaMTX is running and configured with stream name "${rtspUrl.includes('channel=4') ? 'cam4' : 'stream'}"`
+          );
           setLoading(false);
+          // Don't try to play invalid URL
+          setPlayableUrl("");
         });
     } else {
-      // Unknown format, try to use as-is
-      setPlayableUrl(rtspUrl);
+      // Unknown format, show error
+      setError(`Unsupported URL format: ${rtspUrl.substring(0, 50)}...`);
+      setPlayableUrl("");
     }
   }, [rtspUrl]);
 
@@ -98,7 +112,7 @@ export function RtspPlayer({ name, rtspUrl }: RtspPlayerProps) {
             <p className="text-red-400">{error}</p>
             <p className="mt-2">RTSP: {rtspUrl}</p>
           </div>
-        ) : (
+        ) : playableUrl ? (
           <Video
             src={playableUrl}
             className="h-full w-full"
@@ -106,7 +120,12 @@ export function RtspPlayer({ name, rtspUrl }: RtspPlayerProps) {
             autoPlay
             muted
             playsInline
+            crossOrigin="anonymous"
           />
+        ) : (
+          <div className="flex h-full items-center justify-center text-sm text-zinc-400">
+            No stream URL available
+          </div>
         )}
       </div>
       <p className="mt-2 truncate text-xs text-zinc-500 dark:text-zinc-400">

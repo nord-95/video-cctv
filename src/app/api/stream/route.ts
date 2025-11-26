@@ -12,51 +12,80 @@ import { NextRequest, NextResponse } from "next/server";
  */
 
 export async function GET(request: NextRequest) {
-  const searchParams = request.nextUrl.searchParams;
-  const rtspUrl = searchParams.get("rtsp");
-
-  if (!rtspUrl) {
-    return NextResponse.json(
-      { error: "RTSP URL is required" },
-      { status: 400 }
-    );
-  }
-
-  // Option 1: If you have MediaMTX or similar service running
-  // Convert RTSP URL to HLS URL
-  // Example: rtsp://user:pass@host:port/path -> http://media-server:8080/hls/stream.m3u8
-  
   try {
+    const searchParams = request.nextUrl.searchParams;
+    const rtspUrl = searchParams.get("rtsp");
+
+    if (!rtspUrl) {
+      return NextResponse.json(
+        { error: "RTSP URL is required" },
+        { status: 400 }
+      );
+    }
+
+    // If already a browser-compatible URL, return as-is
+    if (
+      rtspUrl.startsWith("http://") ||
+      rtspUrl.startsWith("https://") ||
+      rtspUrl.endsWith(".m3u8") ||
+      rtspUrl.endsWith(".mpd")
+    ) {
+      return NextResponse.json({
+        rtspUrl,
+        hlsUrl: rtspUrl,
+        isDirect: true,
+      });
+    }
+
+    // Only process RTSP URLs
+    if (!rtspUrl.startsWith("rtsp://")) {
+      return NextResponse.json(
+        { error: "URL must be an RTSP stream" },
+        { status: 400 }
+      );
+    }
+
     // Extract stream identifier from RTSP URL
     const url = new URL(rtspUrl);
-    const streamId = encodeURIComponent(
-      `${url.username}@${url.hostname}:${url.port}${url.pathname}${url.search}`
-    );
+    
+    // Create a stream name based on the RTSP URL
+    // MediaMTX uses path names, so we'll create a predictable name
+    // Format: hostname_channel (e.g., secureview_go_ro_cam4)
+    const pathParts = url.pathname.split('/').filter(Boolean);
+    const channelMatch = url.searchParams.get('channel');
+    const streamName = channelMatch 
+      ? `cam${channelMatch}` 
+      : pathParts[pathParts.length - 1] || 'stream';
+    
+    // Create a unique stream ID from the RTSP URL
+    // Simple encoding that works in all environments
+    const streamId = encodeURIComponent(rtspUrl)
+      .replace(/[^a-zA-Z0-9]/g, '_')
+      .substring(0, 100);
 
-    // Option 1: Use MediaMTX (recommended)
-    // Replace with your MediaMTX server URL
-    // Set MEDIA_SERVER_URL in .env.local (server-side only, not NEXT_PUBLIC_)
+    // Use MediaMTX server URL
     const mediaServerUrl = process.env.MEDIA_SERVER_URL || process.env.NEXT_PUBLIC_MEDIA_SERVER_URL || "http://localhost:8080";
     
-    // Create a safe stream identifier from RTSP URL
-    const safeStreamId = streamId.replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 100);
-    const hlsUrl = `${mediaServerUrl}/hls/${safeStreamId}/index.m3u8`;
-
-    // Option 2: Use a proxy service
-    // const proxyUrl = process.env.RTSP_PROXY_URL;
-    // const hlsUrl = `${proxyUrl}/stream/${streamId}.m3u8`;
+    // MediaMTX HLS URL format: /hls/{path_name}/index.m3u8
+    // If you've pre-configured the stream in mediamtx.yml, use the configured name
+    // Otherwise, use the generated streamId
+    const hlsUrl = `${mediaServerUrl}/hls/${streamName}/index.m3u8`;
 
     return NextResponse.json({
       rtspUrl,
       hlsUrl,
+      streamName,
       streamId,
-      // Fallback: return the original URL if conversion service is not available
-      // The component will handle this gracefully
+      mediaServerUrl,
+      note: "Ensure MediaMTX is configured with this stream name, or use the streamId for dynamic streams",
     });
-  } catch (error) {
+  } catch (error: any) {
     console.error("Error processing RTSP URL:", error);
     return NextResponse.json(
-      { error: "Invalid RTSP URL format" },
+      { 
+        error: "Invalid RTSP URL format",
+        details: error.message 
+      },
       { status: 400 }
     );
   }

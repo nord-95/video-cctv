@@ -16,6 +16,8 @@ hlsAlwaysRemux: yes
 hlsSegmentCount: 3
 hlsSegmentDuration: 2s
 hlsAllowOrigin: "*"  # Allow CORS from any origin (restrict in production)
+hlsVariant: lowlatency  # Lower latency for live streams
+hlsDirectory: ""  # Empty means in-memory segments
 
 # Paths configuration
 paths:
