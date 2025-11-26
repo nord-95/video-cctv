@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 
 export default function LoginPage() {
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, signInWithGoogle } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -27,6 +27,21 @@ export default function LoginPage() {
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Authentication failed. Try again.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    setError(null);
+    setLoading(true);
+    try {
+      await signInWithGoogle();
+      router.push("/dashboard");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Google sign-in failed. Try again.",
       );
     } finally {
       setLoading(false);
@@ -87,6 +102,22 @@ export default function LoginPage() {
             {loading ? "Please wait..." : mode === "login" ? "Sign in" : "Sign up"}
           </button>
         </form>
+
+        <div className="mt-4 flex items-center gap-2 text-[11px] text-zinc-500">
+          <div className="h-px flex-1 bg-zinc-800" />
+          <span>or</span>
+          <div className="h-px flex-1 bg-zinc-800" />
+        </div>
+
+        <button
+          type="button"
+          onClick={handleGoogleSignIn}
+          disabled={loading}
+          className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-zinc-700 bg-zinc-900/60 px-4 py-2 text-sm font-medium text-zinc-100 shadow-sm transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-70"
+        >
+          <span className="text-lg">G</span>
+          <span>{loading ? "Please wait..." : "Continue with Google"}</span>
+        </button>
 
         <button
           type="button"

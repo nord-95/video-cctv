@@ -7,6 +7,8 @@ import {
   signOut,
   type User,
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithPopup,
 } from "firebase/auth";
 import {
   doc,
@@ -21,7 +23,12 @@ import React, {
   useState,
   type ReactNode,
 } from "react";
-import { getFirebaseAuth, getFirestoreDb, SUPERADMIN_EMAIL } from "@/lib/firebase";
+import {
+  getFirebaseAuth,
+  getFirestoreDb,
+  getGoogleAuthProvider,
+  SUPERADMIN_EMAIL,
+} from "@/lib/firebase";
 
 type Role = "superadmin" | "user";
 
@@ -36,6 +43,7 @@ interface AuthContextValue {
   loading: boolean;
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
+  signInWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -99,6 +107,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     async signUp(email, password) {
       const auth = getFirebaseAuth();
       await createUserWithEmailAndPassword(auth, email, password);
+    },
+    async signInWithGoogle() {
+      const auth = getFirebaseAuth();
+      const provider: GoogleAuthProvider = getGoogleAuthProvider();
+      await signInWithPopup(auth, provider);
     },
     async logout() {
       const auth = getFirebaseAuth();

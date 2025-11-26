@@ -7,6 +7,7 @@ import {
   type Auth,
   browserLocalPersistence,
   setPersistence,
+  GoogleAuthProvider,
 } from "firebase/auth";
 import {
   getFirestore,
@@ -15,6 +16,7 @@ import {
 
 let app: FirebaseApp | undefined;
 let auth: Auth | undefined;
+let googleProvider: GoogleAuthProvider | undefined;
 let db: Firestore | undefined;
 
 export const SUPERADMIN_EMAIL = "raresbirsan@icloud.com";
@@ -44,6 +46,16 @@ export function getFirebaseAuth(): Auth {
     });
   }
   return auth!;
+}
+
+export function getGoogleAuthProvider(): GoogleAuthProvider {
+  if (!googleProvider) {
+    googleProvider = new GoogleAuthProvider();
+    googleProvider.setCustomParameters({
+      prompt: "select_account",
+    });
+  }
+  return googleProvider;
 }
 
 export function getFirestoreDb(): Firestore {
